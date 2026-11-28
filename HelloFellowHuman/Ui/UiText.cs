@@ -20,7 +20,8 @@ internal sealed class UiText : IDisposable
     internal static IEnumerable<string> CjkLanguages(string selected) => new[] { "ja", "ko", "zh-Hans" }.OrderBy(code => code == selected ? 0 : 1);
     private readonly ResourceManager manager;
     internal ResourceSet Resources { get; }
-    internal IReadOnlyList<string> RequiredText { get; }
+    private string[]? requiredText;
+    internal IReadOnlyList<string> RequiredText => requiredText ??= BuildFontText();
     internal CultureInfo Culture { get; }
     internal string Language { get; }
     private readonly Func<UiFontRole, IDisposable> pushFont;
@@ -31,13 +32,6 @@ internal sealed class UiText : IDisposable
         manager = new ResourceManager("HelloFellowHuman.Localization.Strings_" + Language.Replace('-', '_'), typeof(UiText).Assembly);
         Resources = manager.GetResourceSet(CultureInfo.InvariantCulture, true, false) ?? throw new MissingManifestResourceException(Language);
         this.pushFont = pushFont;
-        var english = new ResourceManager("HelloFellowHuman.Localization.Strings_en", typeof(UiText).Assembly);
-        try
-        {
-            var fallback = english.GetResourceSet(CultureInfo.InvariantCulture, true, false) ?? throw new MissingManifestResourceException("en");
-            RequiredText = Values(Resources).Concat(Values(fallback)).Concat(Languages.Where(l => l.Code != "hi").Select(l => l.Name)).Append(NativeSymbols).Distinct().ToArray();
-        }
-        finally { english.ReleaseAllResources(); }
     }
     internal static string T(string english) => Current.Resources.GetString(english, true) ?? english;
     internal static string F(string english, params object?[] args) => string.Format(Current.Culture, T(english), args);
@@ -50,6 +44,24 @@ internal sealed class UiText : IDisposable
         internal Scope(UiText value) { previous = current; current = value; }
         public void Dispose() => current = previous;
     }
+    private string[] BuildFontText()
+    {
+        var english = Language == "en" ? null : new ResourceManager("HelloFellowHuman.Localization.Strings_en", typeof(UiText).Assembly);
+        try
+        {
+            var values = Values(Resources);
+            if (english is not null)
+            {
+                var fallback = english.GetResourceSet(CultureInfo.InvariantCulture, true, false) ?? throw new MissingManifestResourceException("en");
+                values = values.Concat(Values(fallback));
+            }
+            return values.Concat(Languages.Where(l => l.Code != "hi").Select(l => l.Name)).Append(NativeSymbols).Distinct().ToArray();
+        }
+        finally { english?.ReleaseAllResources(); }
+    }
+
+    internal void ReleaseFontText() => requiredText = null;
+
     internal ushort[] GlyphRanges()
     {
         var chars = RequiredText.SelectMany(MaterialText.NativeGlyphText).Where(c => !char.IsControl(c))

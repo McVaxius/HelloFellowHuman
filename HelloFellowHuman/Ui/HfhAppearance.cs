@@ -387,6 +387,7 @@ internal sealed class HfhAppearance : IDisposable
         fonts = null!;
         shapedText?.Dispose();
         shapedText = null!;
+        text.ReleaseFontText();
         theme = null!;
     }
 
