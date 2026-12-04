@@ -310,6 +310,13 @@ public sealed unsafe class Plugin : IDalamudPlugin
     {
         if (Appearance.TryApplyCommand(args)) return;
         var argLower = args.Trim().ToLowerInvariant();
+        if (argLower.Equals("dtron", StringComparison.OrdinalIgnoreCase) ||
+            argLower.Equals("dtroff", StringComparison.OrdinalIgnoreCase))
+        {
+            Configuration.DtrBarEnabled = argLower.Equals("dtron", StringComparison.OrdinalIgnoreCase);
+            SaveConfig();
+            return;
+        }
         
         if (string.IsNullOrEmpty(argLower))
         {
