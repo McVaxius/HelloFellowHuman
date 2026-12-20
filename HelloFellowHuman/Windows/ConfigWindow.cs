@@ -771,10 +771,10 @@ public class ConfigWindow : Window, IDisposable
             if (isEmoteType)
             {
                 // Emote type: show emote selector dropdown with search
-                var emoteCommands = plugin.EmoteDetectionService.EmoteCommands;
+                var emotes = plugin.EmoteDetectionService;
                 var triggerEmote = line.TriggerEmote;
                 ImGui.SetNextItemWidth(-1);
-                if (UiGui.BeginCombo($"##emote{i}", string.IsNullOrEmpty(triggerEmote) ? "(select)" : triggerEmote))
+                if (UiGui.BeginCombo($"##emote{i}", string.IsNullOrEmpty(triggerEmote) ? "(select)" : emotes.EmoteLabel(triggerEmote)))
                 {
                     if (!emoteSearchFilters.ContainsKey(i))
                         emoteSearchFilters[i] = "";
@@ -783,15 +783,15 @@ public class ConfigWindow : Window, IDisposable
                     if (UiGui.InputText($"##efilter{i}", ref filter, 64))
                         emoteSearchFilters[i] = filter;
                     
-                    var filterLower = filter.ToLowerInvariant();
                     var shown = 0;
-                    foreach (var ec in emoteCommands)
+                    foreach (var ec in emotes.EmoteCommands)
                     {
-                        if (!string.IsNullOrEmpty(filterLower) && !ec.ToLowerInvariant().Contains(filterLower))
+                        var label = emotes.EmoteLabel(ec);
+                        if (!label.Contains(filter, StringComparison.OrdinalIgnoreCase))
                             continue;
                         
                         var isSelected = ec == triggerEmote;
-                        if (MaterialText.Selectable(ec, isSelected))
+                        if (MaterialText.Selectable(label, isSelected))
                         {
                             line.TriggerEmote = ec;
                             plugin.ConfigManager.SaveCurrentAccount();

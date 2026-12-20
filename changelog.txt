@@ -1,3 +1,7 @@
+## Unreleased
+
+- **Fixed emote search.** The emote pickers show alternate slash commands. Searching for `/pet` in the trigger picker finds the same emote as `/stroke`.
+
 ## 2026-12-04 - DTR commands (2.0.0.23)
 
 - **Added DTR commands.** Use `/hfh dtron` or `/hfh dtroff` to show or hide this plugin's server info bar entry.

@@ -26,8 +26,11 @@ public class EmoteDetectionService : IDisposable
     private readonly Dictionary<ushort, string> emoteIdToCommand = new();
     // Slash command -> emote ID mapping (for config lookup)
     private readonly Dictionary<string, ushort> commandToEmoteId = new();
+    private readonly Dictionary<string, string> emoteLabels = new(StringComparer.Ordinal);
     // All known emote commands sorted for UI dropdown
     public string[] EmoteCommands { get; private set; } = Array.Empty<string>();
+
+    internal string EmoteLabel(string command) => emoteLabels.GetValueOrDefault(command, command);
 
     public EmoteDetectionService(
         IGameInteropProvider gameInterop,
@@ -86,12 +89,17 @@ public class EmoteDetectionService : IDisposable
                         commands.Add(cmdStr);
                     }
 
-                    // Also map the short alias if it exists
                     var shortCmd = textCmd.ShortCommand.ToString();
-                    if (!string.IsNullOrEmpty(shortCmd) && !commandToEmoteId.ContainsKey(shortCmd))
-                    {
-                        commandToEmoteId[shortCmd] = id;
-                    }
+                    var alias = textCmd.Alias.ToString();
+                    var shortAlias = textCmd.ShortAlias.ToString();
+                    var aliases = new[] { alias, shortAlias, shortCmd }
+                        .Where(value => !string.IsNullOrEmpty(value) && !string.Equals(value, cmdStr, StringComparison.OrdinalIgnoreCase))
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToArray();
+                    if (aliases.Length != 0)
+                        emoteLabels.TryAdd(cmdStr, $"{cmdStr} ({string.Join(", ", aliases)})");
+                    if (!string.IsNullOrEmpty(shortCmd))
+                        commandToEmoteId.TryAdd(shortCmd, id);
                 }
                 catch
                 {

@@ -226,18 +226,19 @@ internal sealed class SetupWizardWindow : Window, IDisposable
 
     private void DrawIncomingEmoteSelector()
     {
-        var preview = string.IsNullOrWhiteSpace(draft!.TriggerEmote) ? "Select an emote" : draft.TriggerEmote;
+        var emotes = plugin.EmoteDetectionService;
+        var preview = string.IsNullOrWhiteSpace(draft!.TriggerEmote) ? "Select an emote" : emotes.EmoteLabel(draft.TriggerEmote);
         ImGui.SetNextItemWidth(-1);
         if (!UiGui.BeginCombo("Incoming emote", preview))
             return;
 
-        foreach (var emote in plugin.EmoteDetectionService.EmoteCommands)
+        foreach (var emote in emotes.EmoteCommands)
         {
             if (string.Equals(emote, "COPYCAT", StringComparison.Ordinal))
                 continue;
 
             var selected = string.Equals(emote, draft.TriggerEmote, StringComparison.Ordinal);
-            if (MaterialText.Selectable(emote, selected))
+            if (MaterialText.Selectable(emotes.EmoteLabel(emote), selected))
                 draft.TriggerEmote = emote;
             if (selected)
                 ImGui.SetItemDefaultFocus();
