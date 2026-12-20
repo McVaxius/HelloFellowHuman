@@ -1,4 +1,4 @@
-## Unreleased
+## 2026-12-20 - Emote aliases (2.0.0.25)
 
 - **Fixed emote search.** The emote pickers show alternate slash commands. Searching for `/pet` in the trigger picker finds the same emote as `/stroke`.
 
