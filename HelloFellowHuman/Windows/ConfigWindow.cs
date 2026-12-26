@@ -25,9 +25,7 @@ public class ConfigWindow : Window, IDisposable
     private readonly Configuration config;
     private readonly Plugin plugin;
     
-    private int selectedPresetIndex = 0;
     private string newPresetName = string.Empty;
-    private string importText = string.Empty;
     private readonly Dictionary<int, string> emoteSearchFilters = new();
     private bool hasLoggedWindowLoad = false;
     private bool configurationTabRequested;
@@ -39,12 +37,10 @@ public class ConfigWindow : Window, IDisposable
     {
         this.plugin = plugin;
         this.config = plugin.Configuration;
-        Flags |= ImGuiWindowFlags.HorizontalScrollbar;
         
-        Size = new Vector2(1460, 930);
+        Size = new Vector2(920, 620);
         SizeCondition = ImGuiCond.FirstUseEver;
         
-        selectedPresetIndex = 0;
         TitleBarButtons.Add(new()
         {
             Icon = FontAwesomeIcon.Cog, Priority = 0, IconOffset = new(2, 1),
@@ -59,7 +55,7 @@ public class ConfigWindow : Window, IDisposable
         TitleBarButtons.Add(new()
         {
             Icon = FontAwesomeIcon.Wrench, Priority = -10, IconOffset = new(2, 1),
-            Click = button => { if (button == ImGuiMouseButton.Left) plugin.OpenSetupWizard(SetupWizardMode.Setup, selectedPresetIndex); },
+            Click = button => { if (button == ImGuiMouseButton.Left) plugin.OpenSetupWizard(SetupWizardMode.Setup); },
             ShowTooltip = () => UiGui.SetTooltip("Create a reaction with a plain-language guided wizard"),
         });
         TitleBarButtons.Add(new()
@@ -163,7 +159,7 @@ public class ConfigWindow : Window, IDisposable
                 Process.Start(new ProcessStartInfo { FileName = "https://ko-fi.com/mcvaxius", UseShellExecute = true });
             if (ImGui.IsItemHovered()) UiGui.SetTooltip("Support development on Ko-fi");
             UiGui.SameLineIfFits(UiGui.ButtonWidth("Guided Setup", MaterialIcon.Document));
-            if (UiGui.Button("Guided Setup", icon: MaterialIcon.Document)) plugin.OpenSetupWizard(SetupWizardMode.Setup, selectedPresetIndex);
+            if (UiGui.Button("Guided Setup", icon: MaterialIcon.Document)) plugin.OpenSetupWizard(SetupWizardMode.Setup);
             if (ImGui.IsItemHovered()) UiGui.SetTooltip("Create a reaction with a plain-language guided wizard");
             ImGui.Spacing();
             return;
@@ -192,7 +188,7 @@ public class ConfigWindow : Window, IDisposable
             Process.Start(new ProcessStartInfo { FileName = "https://ko-fi.com/mcvaxius", UseShellExecute = true });
         if (ImGui.IsItemHovered()) UiGui.SetTooltip("Support development on Ko-fi");
         UiGui.SameLineIfFits(setupWidth);
-        if (UiGui.Button("Guided Setup", icon: MaterialIcon.Document)) plugin.OpenSetupWizard(SetupWizardMode.Setup, selectedPresetIndex);
+        if (UiGui.Button("Guided Setup", icon: MaterialIcon.Document)) plugin.OpenSetupWizard(SetupWizardMode.Setup);
         if (ImGui.IsItemHovered()) UiGui.SetTooltip("Create a reaction with a plain-language guided wizard");
         ImGui.EndGroup();
         var bottom = Math.Max(start.Y + (right ? HfhPresentation.HeaderHeight : compact ? 105 : 122) * scale, ImGui.GetItemRectMax().Y + HfhPresentation.Gap * scale);
@@ -278,143 +274,176 @@ public class ConfigWindow : Window, IDisposable
 
     }
 
+    private static readonly string[] RuleColumns =
+        ["Type", "ALL", "ToT", "Name", "Command", "Wait", "Repeat", "Dist/Emote", "Weather", "Emote Range", "Glow", "Color", "Remove"];
+    private EmoteLine? focusedRule;
+    private bool scrollToFocusedRule;
+    private EmotePreset? editedPreset;
+
     private void DrawPresetsTab()
     {
         if (!DrawStatusControls()) return;
-        var scale = MaterialTheme.Metrics.Scale;
-        var width = ImGui.GetContentRegionAvail().X;
-        var sideBySide = width >= 680 * scale;
-        var leftWidth = sideBySide ? Math.Clamp(width * .20f, 230 * scale, 310 * scale) : width;
-        var gap = HfhPresentation.Gap * scale;
-        var height = Math.Max(220 * scale, ImGui.GetContentRegionAvail().Y - gap);
-        var leftSize = new Vector2(leftWidth, sideBySide ? height : 220 * scale);
-        var origin = ImGui.GetCursorScreenPos();
-        HfhPresentation.Surface(origin, origin + leftSize);
-        ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(MaterialTheme.Current.IsLcars ? 18 : HfhPresentation.Compact ? 10 : 14) * scale);
-        if (ImGui.BeginChild("PresetList", leftSize, true, ImGuiWindowFlags.HorizontalScrollbar)) DrawPresetList();
-        ImGui.EndChild();
-        ImGui.PopStyleVar();
-        ImGui.PopStyleColor();
-        if (sideBySide) ImGui.SameLine(0, gap);
-        var editorSize = new Vector2(sideBySide ? width - leftWidth - gap : width, sideBySide ? height : 460 * scale);
-        origin = ImGui.GetCursorScreenPos();
-        HfhPresentation.Surface(origin, origin + editorSize);
-        ImGui.PushStyleColor(ImGuiCol.ChildBg, Vector4.Zero);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(MaterialTheme.Current.IsLcars ? 18 : HfhPresentation.Compact ? 14 : 17) * scale);
-        if (ImGui.BeginChild("PresetEditor", editorSize, true, ImGuiWindowFlags.HorizontalScrollbar)) DrawPresetEditor();
-        ImGui.EndChild();
-        ImGui.PopStyleVar();
-        ImGui.PopStyleColor();
+        var account = plugin.ConfigManager.GetOrCreateCurrentAccount();
+        account.Initialize();
+        var index = Math.Clamp(account.SelectedPresetIndex, 0, account.Presets.Count - 1);
+        DrawPresetToolbar(account, ref index);
+        var preset = account.Presets[index];
+        if (!ReferenceEquals(editedPreset, preset))
+        {
+            editedPreset = preset;
+            focusedRule = null;
+            ClearRuleEditorState();
+        }
+
+        DrawRuleLayout();
+        if (config.UiFocusedRuleEditor)
+            DrawFocusedRules(preset);
+        else
+            DrawRuleTable(preset);
+        DrawAddRuleActions(preset, index);
     }
 
-    private void DrawPresetList()
+    private string PresetDisplayName(EmotePreset preset)
     {
-        using (UiText.Font(HfhPresentation.Compact ? UiFontRole.CompactPaneHeading : UiFontRole.PaneHeading))
-            if (MaterialTheme.Current.IsLcars) MaterialLcars.PanelHeading(UiText.T("Presets"), 1);
-            else UiGui.Text("Presets");
-        ImGui.Separator();
-        
-        var acctList = plugin.ConfigManager.GetOrCreateCurrentAccount();
-        for (int i = 0; i < acctList.Presets.Count; i++)
+        var name = preset.Name == "DEFAULT PRESET" ? UiText.T(preset.Name)
+            : config.KrangleEnabled ? KrangleService.KrangleName(preset.Name) : preset.Name;
+        return name;
+    }
+
+    private void SelectPreset(AccountConfig account, int index)
+    {
+        if (account.SelectedPresetIndex == index) return;
+        account.SelectedPresetIndex = index;
+        foreach (var line in account.Presets[index].Lines)
+            line.ResetRuntimeState();
+        plugin.ConfigManager.SaveCurrentAccount();
+    }
+
+    private void DrawPresetToolbar(AccountConfig account, ref int index)
+    {
+        var gap = ImGui.GetStyle().ItemSpacing.X;
+        var scale = MaterialTheme.Metrics.Scale;
+        var width = ImGui.GetContentRegionAvail().X;
+        var nameWidth = MaterialText.Measure(UiText.T("Preset")).X;
+        var newWidth = Math.Max(UiGui.ButtonWidth("+ New Preset"), UiGui.ButtonWidth("New"));
+        var exportWidth = UiGui.ButtonWidth("Export");
+        var importWidth = UiGui.ButtonWidth("Import");
+        var manageWidth = UiGui.ButtonWidth("Manage");
+        var actionsWidth = newWidth + exportWidth + importWidth + manageWidth + 4 * gap;
+        var inline = width >= nameWidth + gap + 145 * scale + actionsWidth;
+        var origin = ImGui.GetCursorScreenPos();
+
+        ImGui.AlignTextToFramePadding();
+        UiGui.Text("Preset");
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(Math.Max(80 * scale, Math.Min(276 * scale,
+            ImGui.GetContentRegionAvail().X - (inline ? actionsWidth : 0))));
+        var preset = account.Presets[index];
+        var preview = PresetDisplayName(preset) + " · " + UiText.T("ACTIVE");
+        if (UiGui.BeginCombo("##activePreset", preview, translatePreview: false))
         {
-            var preset = acctList.Presets[i];
-            var isSelected = i == selectedPresetIndex;
-            var isActive = i == acctList.SelectedPresetIndex;
-
-            var presetName = config.KrangleEnabled ? KrangleService.KrangleName(preset.Name) : preset.Name;
-            var displayName = $"[{i}] {presetName}";
-            if (isActive)
-                displayName += " (ACTIVE)";
-
-            if (isActive)
-                ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.2f, 1.0f, 0.2f, 1));
-
-            var origin = ImGui.GetCursorScreenPos();
-            var scale = MaterialTheme.Metrics.Scale;
-            var height = (HfhPresentation.Compact ? 60 : 68) * scale;
-            ImGui.PushStyleColor(ImGuiCol.Text, Vector4.Zero);
-            var clicked = ImGui.Selectable(displayName, isSelected, ImGuiSelectableFlags.None, new Vector2(0, height));
-            ImGui.PopStyleColor();
-            var max = ImGui.GetItemRectMax(); var colors = MaterialTheme.Current.Colors; var dl = ImGui.GetWindowDrawList();
-            var detail = UiText.T(i == 0 ? "Built-in preset" : "User preset") + (isActive ? " · " + UiText.T("ACTIVE") : "");
-            dl.PushClipRect(origin, max, true);
             try
             {
-            if (isSelected) dl.AddRect(origin, max, MaterialCanvas.Color(colors.Primary), 4 * scale);
-            if (isSelected) dl.AddRectFilled(origin, new Vector2(origin.X + 5 * scale, max.Y), MaterialCanvas.Color(colors.Primary));
-            using (UiText.Font(UiFontRole.BodyStrong)) MaterialText.AddText(dl,ImGui.GetFont(), ImGui.GetFontSize(), origin + new Vector2(12, 9) * scale, MaterialCanvas.Color(colors.OnSurface), presetName);
-            MaterialText.AddText(dl,origin + new Vector2(12, 36) * scale, MaterialCanvas.Color(isActive ? new Vector4(.2f, 1, .2f, 1) : colors.OnSurfaceVariant), detail);
-            }
-            finally { dl.PopClipRect(); }
-            if (ImGui.IsItemHovered()) MaterialText.SetTooltip(presetName + "\n" + detail);
-            if (clicked)
-            {
-                var oldActiveIndex = acctList.SelectedPresetIndex;
-                selectedPresetIndex = i;
-                acctList.SelectedPresetIndex = i;
-
-                Plugin.Log.Debug($"[HFH] Preset changed to {i}: {preset.Name}");
-
-                // Clear editing dictionaries when switching presets to prevent conflicts
-                editingColors.Clear();
-
-                // Reset cooldowns when switching active presets
-                if (oldActiveIndex != i)
+                for (var i = 0; i < account.Presets.Count; i++)
                 {
-                    var newPreset = acctList.Presets[i];
-                    foreach (var line in newPreset.Lines)
+                    ImGui.PushID(i);
+                    var selected = i == index;
+                    if (UiGui.Selectable("##preset", selected, PresetDisplayName(account.Presets[i])))
                     {
-                        line.ResetRuntimeState();
+                        index = i;
+                        SelectPreset(account, i);
                     }
-                    Plugin.Log.Info($"[HFH] Switched to preset '{newPreset.Name}', cooldowns reset");
+                    if (selected) ImGui.SetItemDefaultFocus();
+                    ImGui.PopID();
                 }
+            }
+            finally { ImGui.EndCombo(); }
+        }
 
+        if (inline) ImGui.SameLine();
+        if (UiGui.Button("New", UiText.T("+ New Preset"))) ImGui.OpenPopup("NewPresetPopup");
+        DrawNewPresetPopup(account, ref index);
+
+        if (inline)
+            ImGui.SameLine(origin.X - ImGui.GetWindowPos().X + width - exportWidth - importWidth - manageWidth - 2 * gap);
+        else
+            UiGui.SameLineIfFits(exportWidth);
+        preset = account.Presets[index];
+        if (UiGui.Button("Export")) ImGui.SetClipboardText(preset.ToBase64());
+        UiGui.SameLineIfFits(importWidth);
+        if (UiGui.Button("Import"))
+        {
+            var imported = EmotePreset.FromBase64(ImGui.GetClipboardText());
+            if (imported?.Lines != null && imported.Lines.All(line => line != null))
+            {
+                preset.Lines = imported.Lines;
+                ClearRuleEditorState();
                 plugin.ConfigManager.SaveCurrentAccount();
             }
-
-            if (isActive)
-                ImGui.PopStyleColor();
+            else Plugin.Log.Error("Failed to import preset - invalid clipboard data");
         }
-        var spacing = ImGui.GetStyle().ItemSpacing;
-        var visibleWidth = ImGuiP.GetCurrentWindow().InnerRect.Max.X - ImGui.GetStyle().WindowPadding.X - ImGui.GetCursorScreenPos().X;
-        var newWidth = MaterialText.Measure(UiText.T("+ New Preset")).X + 2 * ImGui.GetStyle().FramePadding.X;
-        var actionRows = newWidth + UiGui.ButtonWidth("Delete", MaterialIcon.Delete) + spacing.X <= visibleWidth ? 1 : 2;
-        var hintHeight = MaterialText.Measure(UiText.T("Hold CTRL to delete"), false, Math.Max(1, visibleWidth)).Y;
-        var footer = actionRows * (ImGui.GetFrameHeight() + spacing.Y) + hintHeight + spacing.Y + ImGui.GetStyle().WindowPadding.Y + 1;
-        ImGui.SetCursorPosY(Math.Max(ImGui.GetCursorPosY(), ImGui.GetWindowHeight() - footer));
-        using (var action = new MaterialStyleScope())
+        UiGui.SameLineIfFits(manageWidth);
+        if (UiGui.Button("Manage")) ImGui.OpenPopup("##managePreset");
+        using var backdrop = MaterialSkin.BackdropStyle(popup: true);
+        if (!ImGui.BeginPopup("##managePreset")) return;
+        try
         {
-            action.Color(ImGuiCol.Button, MaterialTheme.Current.Colors.Primary);
-            action.Color(ImGuiCol.Text, MaterialTheme.Current.Colors.OnPrimary);
-            if (UiGui.Button("New", UiText.T("+ New Preset"))) ImGui.OpenPopup("NewPresetPopup");
+            MaterialSkin.Backdrop();
+            if (preset.Name == "DEFAULT PRESET")
+            {
+                if (UiGui.Button("Reset Default"))
+                {
+                    preset.Lines =
+                    [
+                        new() { TargetName = "Example Player", SlashCommand = "/wave",
+                            WaitTimeAfter = 3, RepeatInterval = 5, DistanceThreshold = 5 },
+                    ];
+                    ClearRuleEditorState();
+                    plugin.ConfigManager.SaveCurrentAccount();
+                    ImGui.CloseCurrentPopup();
+                }
+                return;
+            }
+
+            var canDelete = index > 0 && ImGui.GetIO().KeyCtrl;
+            ImGui.BeginDisabled(!canDelete);
+            try
+            {
+                if (UiGui.Button("Delete", icon: MaterialIcon.Delete) && canDelete)
+                {
+                    account.Presets.RemoveAt(index);
+                    index = Math.Min(index, account.Presets.Count - 1);
+                    account.SelectedPresetIndex = index;
+                    plugin.ConfigManager.SaveCurrentAccount();
+                    ImGui.CloseCurrentPopup();
+                }
+            }
+            finally { ImGui.EndDisabled(); }
+            UiGui.Text("Hold CTRL to delete");
         }
-        
+        finally { ImGui.EndPopup(); }
+    }
+
+    private void DrawNewPresetPopup(AccountConfig account, ref int index)
+    {
         ImGui.SetNextWindowSize(new Vector2(360 * MaterialTheme.Metrics.Scale, 0));
-        bool newPresetOpen;
-        using (MaterialSkin.BackdropStyle(popup: true))
-            newPresetOpen = ImGui.BeginPopup("NewPresetPopup");
-        if (newPresetOpen)
+        using var backdrop = MaterialSkin.BackdropStyle(popup: true);
+        if (!ImGui.BeginPopup("NewPresetPopup")) return;
+        try
         {
             MaterialSkin.Backdrop();
             UiGui.Text("Enter preset name:");
             ImGui.SetNextItemWidth(-1);
             UiGui.InputText("##newpreset", ref newPresetName, 100);
-            
-            if (UiGui.Button("Create"))
+            if (UiGui.Button("Create") && !string.IsNullOrWhiteSpace(newPresetName))
             {
-                if (!string.IsNullOrWhiteSpace(newPresetName))
-                {
-                    var acct = plugin.ConfigManager.GetOrCreateCurrentAccount();
-                    var defaultPreset = acct.Presets.Count > 0 ? acct.Presets[0].Clone() : new EmotePreset { Name = newPresetName };
-                    defaultPreset.Name = newPresetName;
-                    acct.Presets.Add(defaultPreset);
-                    selectedPresetIndex = acct.Presets.Count - 1;
-                    acct.SelectedPresetIndex = selectedPresetIndex;
-                    plugin.ConfigManager.SaveCurrentAccount();
-                    newPresetName = string.Empty;
-                    ImGui.CloseCurrentPopup();
-                }
+                var preset = account.Presets[0].Clone();
+                preset.Name = newPresetName;
+                account.Presets.Add(preset);
+                index = account.Presets.Count - 1;
+                SelectPreset(account, index);
+                newPresetName = string.Empty;
+                ImGui.CloseCurrentPopup();
             }
             ImGui.SameLine();
             if (UiGui.Button("Cancel"))
@@ -422,517 +451,548 @@ public class ConfigWindow : Window, IDisposable
                 newPresetName = string.Empty;
                 ImGui.CloseCurrentPopup();
             }
-            ImGui.EndPopup();
         }
-        
-        UiGui.SameLineIfFits(UiGui.ButtonWidth("Delete", MaterialIcon.Delete));
-        var ctrlHeld = ImGui.GetIO().KeyCtrl;
-        var deleteButtonColor = ctrlHeld ? new Vector4(1, 0, 0, 1) : MaterialTheme.Current.Colors.SurfaceContainerHigh;
-        ImGui.PushStyleColor(ImGuiCol.Button, deleteButtonColor);
-        
-        if (UiGui.Button("Delete", icon: MaterialIcon.Delete))
-        {
-            var acct = plugin.ConfigManager.GetOrCreateCurrentAccount();
-            if (ctrlHeld && selectedPresetIndex > 0 && acct.Presets[selectedPresetIndex].Name != "DEFAULT PRESET")
-            {
-                acct.Presets.RemoveAt(selectedPresetIndex);
-                selectedPresetIndex = Math.Min(selectedPresetIndex, acct.Presets.Count - 1);
-                acct.SelectedPresetIndex = selectedPresetIndex;
-                plugin.ConfigManager.SaveCurrentAccount();
-            }
-        }
-        ImGui.PopStyleColor();
-        
-        if (!ctrlHeld)
-        {
-            UiGui.TextColored(MaterialTheme.Current.Colors.OnSurfaceVariant, "Hold CTRL to delete");
-        }
-        
-        ImGui.Separator();
-        
+        finally { ImGui.EndPopup(); }
     }
 
-    private void DrawPresetEditor()
+    private void DrawRuleLayout()
     {
-        var account = plugin.ConfigManager.GetOrCreateCurrentAccount();
-        if (selectedPresetIndex < 0 || selectedPresetIndex >= account.Presets.Count)
-            return;
-        
-        var preset = account.Presets[selectedPresetIndex];
-        
-        var editingName = config.KrangleEnabled ? KrangleService.KrangleName(preset.Name) : preset.Name;
-        if (MaterialTheme.Current.IsLcars)
-            MaterialLcars.PanelHeading(UiText.T("Presets") + ": " + editingName, 1);
-        var headerOrigin = ImGui.GetCursorScreenPos();
-        var headerWidth = ImGui.GetContentRegionAvail().X;
-        var actionsWidth = UiGui.ButtonWidth("Export", MaterialIcon.ExternalLink) + UiGui.ButtonWidth("Import", MaterialIcon.Download) + ImGui.GetStyle().ItemSpacing.X;
-        if (preset.Name == "DEFAULT PRESET") actionsWidth += UiGui.ButtonWidth("Reset Default") + ImGui.GetStyle().ItemSpacing.X;
-        var nameWidth = MaterialText.Measure(UiText.T("Preset Name")).X + ImGui.GetStyle().ItemSpacing.X;
-        var inlineActions = headerWidth >= nameWidth + 120 * MaterialTheme.Metrics.Scale + actionsWidth + 2 * ImGui.GetStyle().ItemSpacing.X;
-        UiGui.TextUnformatted("Preset Name");
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(Math.Min(372 * MaterialTheme.Metrics.Scale, inlineActions ? headerWidth - nameWidth - actionsWidth - 2 * ImGui.GetStyle().ItemSpacing.X : ImGui.GetContentRegionAvail().X));
-        UiGui.InputText("##presetNameDisplay", ref editingName, 200, ImGuiInputTextFlags.ReadOnly);
-        var nameBottom = ImGui.GetCursorScreenPos().Y;
-        if (inlineActions) ImGui.SetCursorScreenPos(headerOrigin + new Vector2(headerWidth - actionsWidth, 0));
-        else ImGui.Spacing();
-        
-        if (UiGui.Button("Export", icon: MaterialIcon.ExternalLink))
-        {
-            var base64 = preset.ToBase64();
-            ImGui.SetClipboardText(base64);
-            Plugin.Log.Info("Preset exported to clipboard");
-        }
-        
-        UiGui.SameLineIfFits(UiGui.ButtonWidth("Import", MaterialIcon.Download));
-        
-        if (UiGui.Button("Import", icon: MaterialIcon.Download))
-        {
-            var clipboardText = ImGui.GetClipboardText();
-            var imported = EmotePreset.FromBase64(clipboardText);
-            if (imported != null)
-            {
-                preset.Lines = imported.Lines;
-                plugin.ConfigManager.SaveCurrentAccount();
-                Plugin.Log.Info("Preset imported successfully");
-            }
-            else
-            {
-                Plugin.Log.Error("Failed to import preset - invalid clipboard data");
-            }
-        }
-        
-        if (preset.Name == "DEFAULT PRESET")
-        {
-            UiGui.SameLineIfFits(UiGui.ButtonWidth("Reset Default"));
-            if (UiGui.Button("Reset Default"))
-            {
-                preset.Lines.Clear();
-                preset.Lines.Add(new EmoteLine
-                {
-                    TargetName = "Example Player",
-                    SlashCommand = "/wave",
-                    WaitTimeAfter = 3.0f,
-                    RepeatInterval = 5.0f,
-                    DistanceThreshold = 5.0f
-                });
-                plugin.ConfigManager.SaveCurrentAccount();
-            }
-        }
-        
-        if (inlineActions) ImGui.SetCursorScreenPos(new Vector2(headerOrigin.X, Math.Max(nameBottom, ImGui.GetCursorScreenPos().Y)));
-        // The built-in preset remains editable; do not claim another preset is active.
-        if (selectedPresetIndex == 0) UiGui.TextColored(new Vector4(1, .6f, .3f, 1), "Editing the built-in preset.");
-        ImGui.Separator();
-        using (UiText.Font(HfhPresentation.Compact ? UiFontRole.CompactPaneHeading : UiFontRole.PaneHeading)) UiGui.Text("Rules");
-        UiGui.TextColored(MaterialTheme.Current.Colors.OnSurfaceVariant, "Define when and how to perform social interactions.");
-        ImGui.Separator();
-        
-        var editorRoot = ImGuiP.GetCurrentWindow().ID;
+        var origin = ImGui.GetCursorScreenPos();
+        var available = ImGui.GetContentRegionAvail().X;
+        var row = UiText.T("Row-by-row");
+        var focus = UiText.T("Focused editor");
+        var gap = ImGui.GetStyle().ItemSpacing.X;
         var scale = MaterialTheme.Metrics.Scale;
-        var gridHeight = Math.Max(110 * scale, ImGui.GetContentRegionAvail().Y - (HfhPresentation.Compact ? 64 : 84) * scale);
-        ImGui.SetNextWindowContentSize(new Vector2(Math.Max(1775 * scale, RuleInitialWidths().Sum() + 130 * scale), 0));
-        if (ImGui.BeginChild("##HFHRuleGrid", new Vector2(-1, gridHeight), true, ImGuiWindowFlags.HorizontalScrollbar))
+        var desired = 2 * Math.Max(92 * scale,
+            Math.Max(MaterialText.Measure(row).X, MaterialText.Measure(focus).X) + 16 * scale);
+        var layoutWidth = MaterialText.Measure(UiText.T("Layout")).X + gap;
+        ImGui.AlignTextToFramePadding();
+        using (UiText.Font(HfhPresentation.Compact ? UiFontRole.CompactPaneHeading : UiFontRole.PaneHeading))
+            UiGui.Text("Rules");
+        var rulesWidth = ImGui.GetItemRectSize().X;
+        var sameRow = available >= rulesWidth + gap + layoutWidth + desired;
+        if (sameRow)
+            ImGui.SameLine(origin.X - ImGui.GetWindowPos().X + available - layoutWidth - desired);
+        if (available >= desired + layoutWidth)
         {
-            ImGuiP.PushOverrideID(editorRoot);
-            try { DrawRules(preset); }
-            finally { ImGui.PopID(); }
+            ImGui.AlignTextToFramePadding();
+            UiGui.Text("Layout");
+            ImGui.SameLine();
+        }
+        var mode = config.UiFocusedRuleEditor;
+        MaterialSegment<bool>[] layouts = [new(false, row), new(true, focus)];
+        if (MaterialSegmented.Draw("ruleLayout", layouts, ref mode,
+            Math.Min(desired, ImGui.GetContentRegionAvail().X), false, false, 5))
+        {
+            config.UiFocusedRuleEditor = mode;
+            plugin.SaveConfig();
+        }
+    }
+
+    private void DrawRuleTable(EmotePreset preset)
+    {
+        using var controls = MaterialControls.Push(MaterialControlContext.Dense);
+        var scale = MaterialTheme.Metrics.Scale;
+        var style = ImGui.GetStyle();
+        var widths = RuleColumnWidths();
+        var rowHeight = Math.Max(ImGui.GetFrameHeight(), 20 * scale) + 2 * style.CellPadding.Y + 2 * scale;
+        var minimumHeight = 2 * rowHeight + style.ScrollbarSize;
+        var contentHeight = (preset.Lines.Count + 1) * rowHeight + style.ScrollbarSize + 2 * scale;
+        var height = Math.Min(Math.Max(minimumHeight, contentHeight),
+            Math.Max(minimumHeight, ImGui.GetContentRegionAvail().Y - (HfhPresentation.Compact ? 64 : 84) * scale));
+        const ImGuiTableFlags flags = ImGuiTableFlags.ScrollX | ImGuiTableFlags.ScrollY | ImGuiTableFlags.SizingFixedFit
+            | ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.BordersOuter | ImGuiTableFlags.RowBg
+            | ImGuiTableFlags.NoSavedSettings | ImGuiTableFlags.Resizable;
+        if (!ImGui.BeginTable("EmoteColumns", RuleColumns.Length, flags, new Vector2(0, height))) return;
+        try
+        {
+            for (var col = 0; col < RuleColumns.Length; col++)
+                ImGui.TableSetupColumn(RuleColumns[col], ImGuiTableColumnFlags.WidthFixed, widths[col]);
+            ImGui.TableSetupScrollFreeze(1, 1);
+            ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
+            for (var col = 0; col < RuleColumns.Length; col++)
+                if (ImGui.TableSetColumnIndex(col)) UiGui.Text(RuleColumns[col]);
+
+            for (var i = 0; i < preset.Lines.Count; i++)
+            {
+                var line = preset.Lines[i];
+                using var validation = new MaterialStyleScope();
+                if (!line.IsValid()) validation.Color(ImGuiCol.Text, new Vector4(1, 0, 0, 1));
+                ImGui.TableNextRow(ImGuiTableRowFlags.None, rowHeight);
+                if (ImGui.TableSetColumnIndex(0)) DrawRuleType(line, i);
+                if (ImGui.TableSetColumnIndex(1)) DrawRuleAll(line, i);
+                if (ImGui.TableSetColumnIndex(2)) DrawRuleTargetFirst(line, i);
+                if (ImGui.TableSetColumnIndex(3)) DrawRuleName(line, i);
+                if (ImGui.TableSetColumnIndex(4)) DrawRuleCommand(line, i);
+                if (ImGui.TableSetColumnIndex(5)) DrawRuleWait(line, i);
+                if (ImGui.TableSetColumnIndex(6)) DrawRuleRepeat(line, i);
+                if (ImGui.TableSetColumnIndex(7)) DrawRuleTrigger(line, i);
+                if (ImGui.TableSetColumnIndex(8)) DrawRuleWeather(line, i);
+                if (ImGui.TableSetColumnIndex(9)) DrawRuleEmoteRange(line, i);
+                if (ImGui.TableSetColumnIndex(10)) DrawRuleGlow(line, i);
+                if (ImGui.TableSetColumnIndex(11)) DrawRuleColor(line, i);
+                if (ImGui.TableSetColumnIndex(12) && preset.Lines.Count > 1 && UiGui.Button($"-##del{i}"))
+                {
+                    RemoveRule(preset, i);
+                    break;
+                }
+            }
+        }
+        finally { ImGui.EndTable(); }
+    }
+
+    private void DrawFocusedRules(EmotePreset preset)
+    {
+        if (focusedRule == null || !preset.Lines.Contains(focusedRule))
+            focusedRule = preset.Lines.FirstOrDefault();
+        if (focusedRule == null) return;
+        var scale = MaterialTheme.Metrics.Scale;
+        var style = ImGui.GetStyle();
+        var width = ImGui.GetContentRegionAvail().X;
+        var wide = width >= 715 * scale;
+        var listWidth = wide ? Math.Clamp(width * .29f, 205 * scale, 258 * scale) : width;
+        var rowHeight = Math.Max(34 * scale, (wide ? 2 : 1) * ImGui.GetTextLineHeight() + 4 * scale);
+        var listHeight = Math.Min(preset.Lines.Count, wide ? 6 : 3) * (rowHeight + style.ItemSpacing.Y)
+            + 2 * style.WindowPadding.Y;
+        if (!ImGui.BeginTable("##focusedPanes", wide ? 2 : 1,
+            ImGuiTableFlags.SizingStretchSame | ImGuiTableFlags.NoSavedSettings)) return;
+        try
+        {
+            if (wide)
+            {
+                ImGui.TableSetupColumn("##ruleList", ImGuiTableColumnFlags.WidthFixed, listWidth);
+                ImGui.TableSetupColumn("##ruleEditor", ImGuiTableColumnFlags.WidthStretch, 1);
+            }
+            ImGui.TableNextRow();
+            ImGui.TableSetColumnIndex(0);
+            DrawFocusedRuleList(preset, listHeight, rowHeight, wide);
+            if (!wide) ImGui.TableNextRow();
+            ImGui.TableSetColumnIndex(wide ? 1 : 0);
+            var index = preset.Lines.IndexOf(focusedRule);
+            if (index >= 0) DrawFocusedRule(preset, focusedRule, index);
+        }
+        finally { ImGui.EndTable(); }
+    }
+
+    private void DrawFocusedRuleList(EmotePreset preset, float height, float rowHeight, bool wide)
+    {
+        if (ImGui.BeginChild("##focusedRuleList", new Vector2(0, height), true))
+        {
+            for (var i = 0; i < preset.Lines.Count; i++)
+            {
+                var line = preset.Lines[i];
+                var summary = UiText.T(TriggerLabel(line.TriggerType));
+                var command = (line.SlashCommand ?? "").Replace('\n', ' ').Replace('\r', ' ');
+                var caption = wide ? summary + "\n" + command : summary + "   " + command;
+                ImGui.PushID(i);
+                if (UiGui.Selectable("##rule", ReferenceEquals(focusedRule, line), caption, rowHeight))
+                    focusedRule = line;
+                if (scrollToFocusedRule && ReferenceEquals(focusedRule, line))
+                {
+                    ImGui.SetScrollHereY(.5f);
+                    scrollToFocusedRule = false;
+                }
+                ImGui.PopID();
+            }
         }
         ImGui.EndChild();
-        ImGui.Spacing();
+    }
+
+    private void DrawFocusedRule(EmotePreset preset, EmoteLine line, int index)
+    {
+        using var controls = MaterialControls.Push(MaterialControlContext.Dense);
+        using var validation = new MaterialStyleScope();
+        if (!line.IsValid()) validation.Color(ImGuiCol.Text, new Vector4(1, 0, 0, 1));
+        MaterialText.Text(UiText.T("Edit rule") + " · " + UiText.T(TriggerLabel(line.TriggerType)));
+        var scale = MaterialTheme.Metrics.Scale;
+        var gap = ImGui.GetStyle().ItemSpacing.X;
+        var width = ImGui.GetContentRegionAvail().X;
+        var typeWidth = Math.Min(width, Math.Max(150 * scale, width * .39f));
+        var inline = width >= typeWidth + gap + 140 * scale;
+
+        ImGui.BeginGroup();
+        UiGui.Text("Type");
+        DrawRuleType(line, index, inline ? typeWidth : width);
+        ImGui.EndGroup();
+        if (inline) ImGui.SameLine();
+        ImGui.BeginGroup();
+        UiGui.Text("Response command");
+        DrawRuleCommand(line, index);
+        ImGui.EndGroup();
+
+        ImGui.Separator();
+        UiGui.Text("Audience");
+        UiGui.SameLineIfFits(UiGui.CheckboxWidth("All nearby players"));
+        DrawRuleAll(line, index, "All nearby players");
+        UiGui.SameLineIfFits(UiGui.CheckboxWidth("Target first"));
+        DrawRuleTargetFirst(line, index, "Target first");
+        if (line.TargetName != "*")
+        {
+            UiGui.Text("Name");
+            DrawRuleName(line, index);
+        }
+
+        var fieldCount = line.TriggerType == 1 ? 4 : line.TriggerType == 2 ? 2 : 3;
+        var fieldWidth = (width - (fieldCount - 1) * gap) / fieldCount;
+        var columns = fieldWidth >= 110 * scale;
+        var field = columns ? fieldWidth : width;
+        if (line.TriggerType != 2)
+        {
+            ImGui.BeginGroup();
+            UiGui.Text(line.TriggerType == 1 ? "Emote" : "Distance");
+            DrawRuleTrigger(line, index, field);
+            ImGui.EndGroup();
+            if (columns) ImGui.SameLine();
+        }
+        ImGui.BeginGroup();
+        UiGui.Text("Wait");
+        DrawRuleWait(line, index, field);
+        ImGui.EndGroup();
+        if (columns) ImGui.SameLine();
+        ImGui.BeginGroup();
+        UiGui.Text("Repeat");
+        DrawRuleRepeat(line, index, field);
+        ImGui.EndGroup();
+        if (line.TriggerType == 1)
+        {
+            if (columns) ImGui.SameLine();
+            ImGui.BeginGroup();
+            UiGui.Text("Emote Range");
+            DrawRuleEmoteRange(line, index, field);
+            ImGui.EndGroup();
+        }
+
+        ImGui.BeginGroup();
+        UiGui.Text("Weather");
+        DrawRuleWeather(line, index, typeWidth);
+        ImGui.EndGroup();
+        UiGui.SameLineIfFits(UiGui.CheckboxWidth("Nameplate glow"));
+        DrawRuleGlow(line, index, "Nameplate glow");
+        UiGui.SameLineIfFits(RuleColumnWidths()[11]);
+        DrawRuleColor(line, index);
+        if (preset.Lines.Count > 1)
+        {
+            ImGui.Separator();
+            var buttonWidth = UiGui.ButtonWidth("Remove");
+            var available = ImGui.GetContentRegionAvail().X;
+            ImGui.SetCursorPosX(ImGui.GetCursorPosX() + Math.Max(0, available - buttonWidth));
+            if (UiGui.Button("Remove##focusedRule")) RemoveRule(preset, index);
+        }
+    }
+
+    private static string TriggerLabel(int type) => type switch
+    {
+        1 => "Emote",
+        2 => "Countdown",
+        _ => "Proximity",
+    };
+
+    private void ClearRuleEditorState()
+    {
+        emoteSearchFilters.Clear();
+        editingColors.Clear();
+        scrollToFocusedRule = false;
+    }
+
+    private void RemoveRule(EmotePreset preset, int index)
+    {
+        preset.Lines.RemoveAt(index);
+        focusedRule = preset.Lines[Math.Min(index, preset.Lines.Count - 1)];
+        ClearRuleEditorState();
+        plugin.ConfigManager.SaveCurrentAccount();
+    }
+
+    private void DrawAddRuleActions(EmotePreset preset, int index)
+    {
         if (UiGui.Button("+ Add Blank Rule"))
         {
-            preset.Lines.Add(new EmoteLine
+            focusedRule = new EmoteLine
             {
-                TargetName = "",
-                SlashCommand = "",
-                WaitTimeAfter = 3.0f,
-                RepeatInterval = 5.0f,
-                DistanceThreshold = 5.0f,
-                WeatherFilter = "ALL",
-                EmoteRange = 10.0f
-            });
+                TargetName = "", SlashCommand = "", WaitTimeAfter = 3, RepeatInterval = 5,
+                DistanceThreshold = 5, WeatherFilter = "ALL", EmoteRange = 10,
+            };
+            preset.Lines.Add(focusedRule);
+            scrollToFocusedRule = config.UiFocusedRuleEditor;
             plugin.ConfigManager.SaveCurrentAccount();
         }
 
         UiGui.SameLineIfFits(UiGui.ButtonWidth("Add Rule with Wizard", MaterialIcon.Star));
-        using (var action = new MaterialStyleScope())
+        using var action = new MaterialStyleScope();
+        action.Color(ImGuiCol.Button, MaterialTheme.Current.Colors.Primary);
+        action.Color(ImGuiCol.Text, MaterialTheme.Current.Colors.OnPrimary);
+        if (UiGui.Button("Add Rule with Wizard", icon: MaterialIcon.Star))
+            plugin.OpenSetupWizard(SetupWizardMode.AddRule, index);
+    }
+
+    private void DrawRuleType(EmoteLine line, int i, float width = -1)
+    {
+        // Type dropdown column
+        var triggerType = line.TriggerType;
+        ImGui.SetNextItemWidth(width);
+        if (UiGui.Combo($"##type{i}", ref triggerType, "Proximity\0Emote\0Countdown\0"))
         {
-            action.Color(ImGuiCol.Button, MaterialTheme.Current.Colors.Primary);
-            action.Color(ImGuiCol.Text, MaterialTheme.Current.Colors.OnPrimary);
-            if (UiGui.Button("Add Rule with Wizard", icon: MaterialIcon.Star)) plugin.OpenSetupWizard(SetupWizardMode.AddRule, selectedPresetIndex);
+            line.TriggerType = triggerType;
+            plugin.ConfigManager.SaveCurrentAccount();
+        }
+        if (ImGui.IsItemHovered() && line.TriggerType == 2)
+            UiGui.SetTooltip("Runs once when the party countdown reaches zero. Cancelled countdowns do not run this rule.");
+    }
+
+    private void DrawRuleAll(EmoteLine line, int i, string label = "")
+    {
+        // ALL checkbox column - now editable for all types
+        var isAllTargets = line.TargetName == "*";
+        if (UiGui.Checkbox(label + $"##all{i}", ref isAllTargets))
+        {
+            line.TargetName = isAllTargets ? "*" : "";
+            plugin.ConfigManager.SaveCurrentAccount();
         }
     }
 
-    private void DrawRules(EmotePreset preset)
+    private void DrawRuleTargetFirst(EmoteLine line, int i, string label = "")
     {
-        ImGui.Columns(13, "EmoteColumns");
-        var state = ImGui.GetStateStorage(); var initialized = ImGui.GetID("##HFHColumnsInitialized");
-        if (!state.GetBool(initialized))
+        // Target before command checkbox
+        var targetBefore = line.TargetBeforeCommand;
+        if (UiGui.Checkbox(label + $"##tgt{i}", ref targetBefore))
         {
-            var widths = RuleInitialWidths();
-            for (var column = 0; column < widths.Length; column++) ImGui.SetColumnWidth(column, widths[column]);
-            state.SetBool(initialized, true);
+            line.TargetBeforeCommand = targetBefore;
+            plugin.ConfigManager.SaveCurrentAccount();
         }
-        var minimumWidths = RuleMinimumWidths();
-        for (var column = 0; column < minimumWidths.Length; column++)
-            if (ImGui.GetColumnWidth(column) < minimumWidths[column]) ImGui.SetColumnWidth(column, minimumWidths[column]);
-        UiGui.Text("Type");
-        if (ImGui.IsItemHovered())
-            UiGui.SetTooltip("Proximity = distance-based, Emote = responds to emotes directed at you");
-        ImGui.NextColumn();
-        UiGui.Text("ALL");
-        if (ImGui.IsItemHovered())
-            UiGui.SetTooltip("Check to target all nearby players");
-        ImGui.NextColumn();
-        
-        UiGui.Text("ToT");
-        if (ImGui.IsItemHovered())
-            UiGui.SetTooltip("Target triggering player: if checked, /target the player before executing the slash command");
-        ImGui.NextColumn();
-        
-        UiGui.Text("Name");
-        if (ImGui.IsItemHovered())
-            UiGui.SetTooltip("Target player name (without @server). For Emote type, leave blank to respond to anyone.");
-        ImGui.NextColumn();
-        UiGui.Text("Command");
-        if (ImGui.IsItemHovered())
-            UiGui.SetTooltip("Slash command to execute. Try '/wave motion' to emote without text!");
-        ImGui.NextColumn();
-        UiGui.Text("Wait");
-        if (ImGui.IsItemHovered())
-            UiGui.SetTooltip("Seconds to wait after executing this emote");
-        ImGui.NextColumn();
-        UiGui.Text("Repeat");
-        if (ImGui.IsItemHovered())
-            UiGui.SetTooltip("Seconds before this emote can trigger again (Proximity only)");
-        ImGui.NextColumn();
-        UiGui.Text("Dist/Emote");
-        if (ImGui.IsItemHovered())
-            UiGui.SetTooltip("Proximity: max distance (yalms). Emote: the trigger emote slash command.\nCOPYCAT: Responds with ANY emote received (copies the emote).");
-        ImGui.NextColumn();
-        UiGui.Text("Weather");
-        if (ImGui.IsItemHovered())
-            UiGui.SetTooltip("Weather condition required for this line to trigger (ALL = any weather)");
-        ImGui.NextColumn();
-        UiGui.Text("Emote Range");
-        if (ImGui.IsItemHovered())
-            UiGui.SetTooltip("Range for emote triggers in yalms (default: 10). Only applies to Emote type lines.");
-        ImGui.NextColumn();
-        
-        // Glow animation columns
-        UiGui.Text("Glow");
-        if (ImGui.IsItemHovered())
-            UiGui.SetTooltip("Enable glow animation with color effect");
-        ImGui.NextColumn();
-        
-        UiGui.Text("Color");
-        if (ImGui.IsItemHovered())
-            UiGui.SetTooltip("Glow color (RGB)");
-        ImGui.NextColumn();
-        
-        UiGui.Text("Remove");
-        ImGui.NextColumn(); // Delete button column
-        ImGui.Separator();
-        
-        for (int i = 0; i < preset.Lines.Count; i++)
+    }
+
+    private void DrawRuleName(EmoteLine line, int i)
+    {
+        var name = line.TargetName;
+        var displayName = config.KrangleEnabled && name != "*" && !string.IsNullOrWhiteSpace(name)
+            ? KrangleService.KrangleName(name) : name;
+        var nameWidth = Math.Max(80 * MaterialTheme.Metrics.Scale, Math.Min(220 * MaterialTheme.Metrics.Scale,
+            ImGui.GetContentRegionAvail().X - UiGui.ButtonWidth("K") - ImGui.GetStyle().ItemSpacing.X));
+        ImGui.SetNextItemWidth(nameWidth);
+
+        // Name field logic:
+        // - ALL targets: readonly (shows "*")
+        // - Specific targets: editable
+        var isAllTargets = name == "*";
+        var inputFlags = isAllTargets ? ImGuiInputTextFlags.ReadOnly : ImGuiInputTextFlags.None;
+
+        // Apply krangle readonly only for non-ALL, non-empty names
+        if (config.KrangleEnabled && name != "*" && !string.IsNullOrWhiteSpace(name))
         {
-            var line = preset.Lines[i];
-            var isValid = line.IsValid();
-            
-            if (!isValid)
-                ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(1, 0, 0, 1));
-            
-            // Type dropdown column
-            var triggerType = line.TriggerType;
-            ImGui.SetNextItemWidth(-1);
-            if (UiGui.Combo($"##type{i}", ref triggerType, "Proximity\0Emote\0Countdown\0"))
+            inputFlags |= ImGuiInputTextFlags.ReadOnly;
+        }
+
+        if (config.KrangleEnabled && name != "*" && !string.IsNullOrWhiteSpace(name))
+        {
+            UiGui.InputText($"##name{i}", ref displayName, 100, inputFlags);
+        }
+        else
+        {
+            if (UiGui.InputText($"##name{i}", ref displayName, 100, inputFlags))
             {
-                line.TriggerType = triggerType;
-                plugin.ConfigManager.SaveCurrentAccount();
-            }
-            if (ImGui.IsItemHovered() && line.TriggerType == 2)
-                UiGui.SetTooltip("Runs once when the party countdown reaches zero. Cancelled countdowns do not run this rule.");
-            ImGui.NextColumn();
-            
-            // ALL checkbox column - now editable for all types
-            var isEmoteType = line.TriggerType == 1;
-            var isAllTargets = line.TargetName == "*";
-            if (UiGui.Checkbox($"##all{i}", ref isAllTargets))
-            {
-                line.TargetName = isAllTargets ? "*" : "";
-                plugin.ConfigManager.SaveCurrentAccount();
-            }
-            ImGui.NextColumn();
-            
-            // Target before command checkbox
-            var targetBefore = line.TargetBeforeCommand;
-            if (UiGui.Checkbox($"##tgt{i}", ref targetBefore))
-            {
-                line.TargetBeforeCommand = targetBefore;
-                plugin.ConfigManager.SaveCurrentAccount();
-            }
-            ImGui.NextColumn();
-            
-            var name = line.TargetName;
-            var displayName = config.KrangleEnabled && name != "*" && !string.IsNullOrWhiteSpace(name)
-                ? KrangleService.KrangleName(name) : name;
-            var nameWidth = Math.Max(80 * MaterialTheme.Metrics.Scale, Math.Min(220 * MaterialTheme.Metrics.Scale,
-                ImGui.GetContentRegionAvail().X - UiGui.ButtonWidth("K") - ImGui.GetStyle().ItemSpacing.X));
-            ImGui.SetNextItemWidth(nameWidth);
-            
-            // Name field logic:
-            // - ALL targets: readonly (shows "*")
-            // - Specific targets: editable
-            var inputFlags = isAllTargets ? ImGuiInputTextFlags.ReadOnly : ImGuiInputTextFlags.None;
-            
-            // Apply krangle readonly only for non-ALL, non-empty names
-            if (config.KrangleEnabled && name != "*" && !string.IsNullOrWhiteSpace(name))
-            {
-                inputFlags |= ImGuiInputTextFlags.ReadOnly;
-            }
-            
-            if (config.KrangleEnabled && name != "*" && !string.IsNullOrWhiteSpace(name))
-            {
-                UiGui.InputText($"##name{i}", ref displayName, 100, inputFlags);
-            }
-            else
-            {
-                if (UiGui.InputText($"##name{i}", ref displayName, 100, inputFlags))
+                if (!isAllTargets)
                 {
-                    if (!isAllTargets)
+                    line.TargetName = displayName;
+                    plugin.ConfigManager.SaveCurrentAccount();
+                }
+            }
+        }
+        ImGui.SameLine();
+        if (UiGui.SmallButton($"K##kr{i}"))
+        {
+            if (name != "*" && !string.IsNullOrWhiteSpace(name))
+            {
+                line.TargetName = KrangleService.KrangleName(name);
+                plugin.ConfigManager.SaveCurrentAccount();
+            }
+        }
+        if (ImGui.IsItemHovered())
+            UiGui.SetTooltip("Krangle this name (permanent obfuscation)");
+    }
+
+    private void DrawRuleCommand(EmoteLine line, int i)
+    {
+        var command = line.SlashCommand;
+        var copycat = line.TriggerEmote == "COPYCAT";
+        if (copycat && string.IsNullOrEmpty(command))
+            command = "*";
+        ImGui.SetNextItemWidth(-1);
+        if (UiGui.InputText($"##cmd{i}", ref command, 100))
+        {
+            line.SlashCommand = command;
+            plugin.ConfigManager.SaveCurrentAccount();
+        }
+        if (ImGui.IsItemHovered())
+            UiGui.SetTooltip(copycat
+                ? "COPYCAT mode - fallback command when emote copying fails or the incoming emote is already looping.\nUse media:, video:, audio:, or sound: to launch a local file."
+                : "Slash command to execute.\nUse media:, video:, audio:, or sound: to launch a local file relative to the plugin config folder or by full path.");
+    }
+
+    private void DrawRuleWait(EmoteLine line, int i, float width = -1)
+    {
+        var wait = line.WaitTimeAfter;
+        ImGui.SetNextItemWidth(width);
+        if (UiGui.DragFloat($"##wait{i}", ref wait, 0.1f, 0f, 60f, "%.1f"))
+        {
+            line.WaitTimeAfter = wait;
+            plugin.ConfigManager.SaveCurrentAccount();
+        }
+    }
+
+    private void DrawRuleRepeat(EmoteLine line, int i, float width = -1)
+    {
+        // Repeat interval is editable for both proximity and emote types
+        var repeat = line.RepeatInterval;
+        ImGui.SetNextItemWidth(width);
+        if (UiGui.DragFloat($"##repeat{i}", ref repeat, 0.1f, 0.1f, 300f, "%.1f"))
+        {
+            line.RepeatInterval = repeat;
+            plugin.ConfigManager.SaveCurrentAccount();
+        }
+    }
+
+    private void DrawRuleTrigger(EmoteLine line, int i, float width = -1)
+    {
+        if (line.TriggerType == 1)
+        {
+            // Emote type: show emote selector dropdown with search
+            var emotes = plugin.EmoteDetectionService;
+            var triggerEmote = line.TriggerEmote;
+            ImGui.SetNextItemWidth(width);
+            if (UiGui.BeginCombo($"##emote{i}", string.IsNullOrEmpty(triggerEmote) ? "(select)" : emotes.EmoteLabel(triggerEmote)))
+            {
+                if (!emoteSearchFilters.ContainsKey(i))
+                    emoteSearchFilters[i] = "";
+                var filter = emoteSearchFilters[i];
+                ImGui.SetNextItemWidth(-1);
+                if (UiGui.InputText($"##efilter{i}", ref filter, 64))
+                    emoteSearchFilters[i] = filter;
+
+                var shown = 0;
+                foreach (var ec in emotes.EmoteCommands)
+                {
+                    var label = emotes.EmoteLabel(ec);
+                    if (!label.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    var isSelected = ec == triggerEmote;
+                    if (MaterialText.Selectable(label, isSelected))
                     {
-                        line.TargetName = displayName;
+                        line.TriggerEmote = ec;
                         plugin.ConfigManager.SaveCurrentAccount();
                     }
+                    if (isSelected) ImGui.SetItemDefaultFocus();
+
+                    if (++shown > 50) break; // Limit visible items
                 }
-            }
-            ImGui.SameLine();
-            if (UiGui.SmallButton($"K##kr{i}"))
-            {
-                if (name != "*" && !string.IsNullOrWhiteSpace(name))
-                {
-                    line.TargetName = KrangleService.KrangleName(name);
-                    plugin.ConfigManager.SaveCurrentAccount();
-                }
+                ImGui.EndCombo();
             }
             if (ImGui.IsItemHovered())
-                UiGui.SetTooltip("Krangle this name (permanent obfuscation)");
-            ImGui.NextColumn();
-            
-            var cmd = line.SlashCommand;
-            ImGui.SetNextItemWidth(220);
-            
-            // Show editable command field for COPYCAT with default *
-            if (line.TriggerEmote == "COPYCAT")
-            {
-                var fallbackCmd = line.SlashCommand;
-                if (string.IsNullOrEmpty(fallbackCmd)) fallbackCmd = "*"; // Default fallback
-                ImGui.SetNextItemWidth(220);
-                if (UiGui.InputText($"##cmd{i}", ref fallbackCmd, 100))
-                {
-                    line.SlashCommand = fallbackCmd;
-                    plugin.ConfigManager.SaveCurrentAccount();
-                }
-                if (ImGui.IsItemHovered())
-                    UiGui.SetTooltip("COPYCAT mode - fallback command when emote copying fails or the incoming emote is already looping.\nUse media:, video:, audio:, or sound: to launch a local file.");
-            }
-            else
-            {
-                if (UiGui.InputText($"##cmd{i}", ref cmd, 100))
-                {
-                    line.SlashCommand = cmd;
-                    plugin.ConfigManager.SaveCurrentAccount();
-                }
-            }
-            if (ImGui.IsItemHovered() && line.TriggerEmote != "COPYCAT")
-                UiGui.SetTooltip("Slash command to execute.\nUse media:, video:, audio:, or sound: to launch a local file relative to the plugin config folder or by full path.");
-            ImGui.NextColumn();
-            
-            var wait = line.WaitTimeAfter;
-            ImGui.SetNextItemWidth(-1);
-            if (UiGui.DragFloat($"##wait{i}", ref wait, 0.1f, 0f, 60f, "%.1f"))
-            {
-                line.WaitTimeAfter = wait;
-                plugin.ConfigManager.SaveCurrentAccount();
-            }
-            ImGui.NextColumn();
-            
-            // Repeat interval is editable for both proximity and emote types
-            var repeat = line.RepeatInterval;
-            ImGui.SetNextItemWidth(-1);
-            if (UiGui.DragFloat($"##repeat{i}", ref repeat, 0.1f, 0.1f, 300f, "%.1f"))
-            {
-                line.RepeatInterval = repeat;
-                plugin.ConfigManager.SaveCurrentAccount();
-            }
-            ImGui.NextColumn();
-            
-            if (isEmoteType)
-            {
-                // Emote type: show emote selector dropdown with search
-                var emotes = plugin.EmoteDetectionService;
-                var triggerEmote = line.TriggerEmote;
-                ImGui.SetNextItemWidth(-1);
-                if (UiGui.BeginCombo($"##emote{i}", string.IsNullOrEmpty(triggerEmote) ? "(select)" : emotes.EmoteLabel(triggerEmote)))
-                {
-                    if (!emoteSearchFilters.ContainsKey(i))
-                        emoteSearchFilters[i] = "";
-                    var filter = emoteSearchFilters[i];
-                    ImGui.SetNextItemWidth(-1);
-                    if (UiGui.InputText($"##efilter{i}", ref filter, 64))
-                        emoteSearchFilters[i] = filter;
-                    
-                    var shown = 0;
-                    foreach (var ec in emotes.EmoteCommands)
-                    {
-                        var label = emotes.EmoteLabel(ec);
-                        if (!label.Contains(filter, StringComparison.OrdinalIgnoreCase))
-                            continue;
-                        
-                        var isSelected = ec == triggerEmote;
-                        if (MaterialText.Selectable(label, isSelected))
-                        {
-                            line.TriggerEmote = ec;
-                            plugin.ConfigManager.SaveCurrentAccount();
-                        }
-                        if (isSelected) ImGui.SetItemDefaultFocus();
-                        
-                        if (++shown > 50) break; // Limit visible items
-                    }
-                    ImGui.EndCombo();
-                }
-                if (ImGui.IsItemHovered())
-                    UiGui.SetTooltip("The emote that triggers this response (e.g. /wave)");
-            }
-            else if (line.TriggerType == 2)
-            {
-                UiGui.TextDisabled("--");
-            }
-            else
-            {
-                // Proximity type: show distance
-                var dist = line.DistanceThreshold;
-                ImGui.SetNextItemWidth(-1);
-                if (UiGui.DragFloat($"##dist{i}", ref dist, 0.1f, 0.1f, 100f, "%.1f"))
-                {
-                    line.DistanceThreshold = dist;
-                    plugin.ConfigManager.SaveCurrentAccount();
-                }
-            }
-            ImGui.NextColumn();
-            
-            // Weather column
-            var weatherTypes = WeatherService.GetWeatherTypes();
-            var currentWeatherIndex = weatherTypes.IndexOf(line.WeatherFilter);
-            if (currentWeatherIndex == -1) currentWeatherIndex = 0; // Default to ALL
-            
-            ImGui.SetNextItemWidth(-1);
-            if (UiGui.Combo($"##weather{i}", ref currentWeatherIndex, weatherTypes.ToArray(), weatherTypes.Count))
-            {
-                line.WeatherFilter = weatherTypes[currentWeatherIndex];
-                plugin.ConfigManager.SaveCurrentAccount();
-            }
-            if (ImGui.IsItemHovered())
-                UiGui.SetTooltip("Select weather condition for this line");
-            ImGui.NextColumn();
-            
-            // Emote Range column (only for emote type lines)
-            if (line.TriggerType == 1) // Emote type
-            {
-                var emoteRange = line.EmoteRange;
-                ImGui.SetNextItemWidth(-1);
-                if (UiGui.DragFloat($"##emoteRange{i}", ref emoteRange, 0.1f, 0.1f, 100f, "%.1f"))
-                {
-                    line.EmoteRange = emoteRange;
-                    plugin.ConfigManager.SaveCurrentAccount();
-                }
-                if (ImGui.IsItemHovered())
-                    UiGui.SetTooltip("Range for emote triggers in yalms");
-            }
-            else
-            {
-                // Show empty for proximity type
-                UiGui.TextDisabled("--");
-                if (ImGui.IsItemHovered())
-                    UiGui.SetTooltip("Emote range only applies to Emote type lines");
-            }
-            ImGui.NextColumn();
-            
-            // Glow animation checkbox
-            var glowEnabled = line.GlowEnabled;
-            if (UiGui.Checkbox($"##glow{i}", ref glowEnabled))
-            {
-                line.GlowEnabled = glowEnabled;
-                plugin.ConfigManager.SaveCurrentAccount();
-            }
-            ImGui.NextColumn();
-            
-            // Color picker (only enabled if glow is enabled)
-            var glowColor = line.GlowColor;
-            var colorId = $"##color_preset{selectedPresetIndex}_line{i}";
-            
-            var modifiedColor = DrawColorPicker(colorId, ref glowColor, readOnly: !line.GlowEnabled);
-            if (modifiedColor)
-            {
-                Plugin.Log.Debug($"[HFH] Color changed for preset {selectedPresetIndex}, line {i}");
-                line.GlowColor = glowColor;
-                plugin.ConfigManager.SaveCurrentAccount();
-            }
-            ImGui.NextColumn();
-            
-            if (i > 0 || preset.Lines.Count > 1)
-            {
-                if (UiGui.Button($"-##del{i}"))
-                {
-                    preset.Lines.RemoveAt(i);
-                    plugin.ConfigManager.SaveCurrentAccount();
-                    if (!isValid) ImGui.PopStyleColor();
-                    break;
-                }
-            }
-            
-            ImGui.NextColumn();
-            
-            if (!isValid)
-                ImGui.PopStyleColor();
+                UiGui.SetTooltip("The emote that triggers this response (e.g. /wave)");
         }
-        
-        ImGui.Columns(1);
-        ImGui.Separator();
-        
+        else if (line.TriggerType == 2)
+        {
+            UiGui.TextDisabled("--");
+        }
+        else
+        {
+            // Proximity type: show distance
+            var dist = line.DistanceThreshold;
+            ImGui.SetNextItemWidth(width);
+            if (UiGui.DragFloat($"##dist{i}", ref dist, 0.1f, 0.1f, 100f, "%.1f"))
+            {
+                line.DistanceThreshold = dist;
+                plugin.ConfigManager.SaveCurrentAccount();
+            }
+        }
+    }
+
+    private void DrawRuleWeather(EmoteLine line, int i, float width = -1)
+    {
+        // Weather column
+        var weatherTypes = WeatherService.GetWeatherTypes();
+        var currentWeatherIndex = weatherTypes.IndexOf(line.WeatherFilter);
+        if (currentWeatherIndex == -1) currentWeatherIndex = 0; // Default to ALL
+
+        ImGui.SetNextItemWidth(width);
+        if (UiGui.Combo($"##weather{i}", ref currentWeatherIndex, weatherTypes.ToArray(), weatherTypes.Count))
+        {
+            line.WeatherFilter = weatherTypes[currentWeatherIndex];
+            plugin.ConfigManager.SaveCurrentAccount();
+        }
+        if (ImGui.IsItemHovered())
+            UiGui.SetTooltip("Select weather condition for this line");
+    }
+
+    private void DrawRuleEmoteRange(EmoteLine line, int i, float width = -1)
+    {
+        // Emote Range column (only for emote type lines)
+        if (line.TriggerType == 1) // Emote type
+        {
+            var emoteRange = line.EmoteRange;
+            ImGui.SetNextItemWidth(width);
+            if (UiGui.DragFloat($"##emoteRange{i}", ref emoteRange, 0.1f, 0.1f, 100f, "%.1f"))
+            {
+                line.EmoteRange = emoteRange;
+                plugin.ConfigManager.SaveCurrentAccount();
+            }
+            if (ImGui.IsItemHovered())
+                UiGui.SetTooltip("Range for emote triggers in yalms");
+        }
+        else
+        {
+            // Show empty for proximity type
+            UiGui.TextDisabled("--");
+            if (ImGui.IsItemHovered())
+                UiGui.SetTooltip("Emote range only applies to Emote type lines");
+        }
+    }
+
+    private void DrawRuleGlow(EmoteLine line, int i, string label = "")
+    {
+        // Glow animation checkbox
+        var glowEnabled = line.GlowEnabled;
+        if (UiGui.Checkbox(label + $"##glow{i}", ref glowEnabled))
+        {
+            line.GlowEnabled = glowEnabled;
+            plugin.ConfigManager.SaveCurrentAccount();
+        }
+    }
+
+    private void DrawRuleColor(EmoteLine line, int i)
+    {
+        // Color picker (only enabled if glow is enabled)
+        var glowColor = line.GlowColor;
+        var colorId = $"##color_line{i}";
+
+        var modifiedColor = DrawColorPicker(colorId, ref glowColor, readOnly: !line.GlowEnabled);
+        if (modifiedColor)
+        {
+            Plugin.Log.Debug($"[HFH] Color changed for rule {i}");
+            line.GlowColor = glowColor;
+            plugin.ConfigManager.SaveCurrentAccount();
+        }
     }
 
     public void Dispose()
     {
     }
 
-    private static float[] RuleInitialWidths()
+    private static float[] RuleColumnWidths()
     {
-        float[] defaults = [115, 55, 55, 275, 235, 90, 95, 150, 145, 115, 65, 160, 80];
-        var minimums = RuleMinimumWidths();
         var scale = MaterialTheme.Metrics.Scale;
-        return defaults.Select((width, column) => Math.Max(width * scale, minimums[column])).ToArray();
-    }
-
-    private static float[] RuleMinimumWidths()
-    {
-        var style = ImGui.GetStyle(); var scale = MaterialTheme.Metrics.Scale;
-        var labels = new[] { "Type", "ALL", "ToT", "Name", "Command", "Wait", "Repeat", "Dist/Emote", "Weather", "Emote Range", "Glow", "Color", "Remove" };
-        var widths = labels.Select(label => MaterialText.Measure(UiText.T(label)).X + 2 * style.ItemSpacing.X).ToArray();
-        float ComboWidth(IEnumerable<string> options) => options.Max(option => MaterialText.Measure(UiText.T(option)).X) + ImGui.GetFrameHeight() + 2 * style.FramePadding.X + 2 * style.ItemSpacing.X;
-        var field = MathF.Ceiling(Math.Max(80 * scale, MaterialText.Measure("-00000.0").X + 2 * style.FramePadding.X)) + 2 * style.ItemSpacing.X;
-        widths[0] = Math.Max(widths[0], ComboWidth(new[] { "Proximity", "Emote", "Countdown" }));
-        widths[1] = Math.Max(widths[1], ImGui.GetFrameHeight() + 2 * style.ItemSpacing.X);
-        widths[2] = Math.Max(widths[2], ImGui.GetFrameHeight() + 2 * style.ItemSpacing.X);
-        widths[3] = Math.Max(widths[3], 80 * scale + UiGui.ButtonWidth("K") + 3 * style.ItemSpacing.X);
-        widths[4] = Math.Max(widths[4], 80 * scale + 2 * style.ItemSpacing.X);
-        foreach (var column in new[] { 5, 6, 7, 9 }) widths[column] = Math.Max(widths[column], field);
-        widths[8] = Math.Max(widths[8], ComboWidth(WeatherService.GetWeatherTypes()));
-        widths[10] = Math.Max(widths[10], ImGui.GetFrameHeight() + 2 * style.ItemSpacing.X);
-        widths[11] = Math.Max(widths[11], 60 * scale + 2 * style.ItemSpacing.X);
-        widths[12] = Math.Max(widths[12], UiGui.ButtonWidth("-") + 2 * style.ItemSpacing.X);
-        return widths.Select(MathF.Ceiling).ToArray();
+        var style = ImGui.GetStyle();
+        float[] minimums = [112, 42, 42, 128, 158, 90, 87, 110, 123, 96, 46, 76, 68];
+        var widths = RuleColumns.Select((label, i) =>
+            Math.Max(minimums[i] * scale, MaterialText.Measure(UiText.T(label)).X + style.ItemInnerSpacing.X)).ToArray();
+        var comboChrome = ImGui.GetFrameHeight() + 2 * style.FramePadding.X;
+        widths[0] = Math.Max(widths[0], new[] { "Proximity", "Emote", "Countdown" }
+            .Max(label => MaterialText.Measure(UiText.T(label)).X) + comboChrome);
+        widths[3] = Math.Max(widths[3], 80 * scale + UiGui.ButtonWidth("K") + style.ItemSpacing.X);
+        widths[8] = Math.Max(widths[8], WeatherService.GetWeatherTypes()
+            .Max(label => MaterialText.Measure(UiText.T(label)).X) + comboChrome);
+        widths[11] = Math.Max(widths[11], 60 * scale + style.ItemSpacing.X
+            + Math.Max(MaterialText.Measure(UiText.T("No Colour")).X, MaterialText.Measure("#FFFFFF").X));
+        return widths;
     }
 
     private static void HelpMarker(string desc)

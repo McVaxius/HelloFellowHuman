@@ -709,4 +709,25 @@ Eklenti yapılandırma klasörüne göre ya da tam yolla yerel dosya açmak içi
   <data name="Pause backdrop for screenshots" xml:space="preserve"><value>Ekran görüntüleri için arka planı duraklat</value></data>
   <data name="Highlight contrast" xml:space="preserve"><value>Vurgu kontrastı</value></data>
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>Denetimlerin ve seçim durumlarının daha belirgin görünmesini sağlar.</value></data>
+  <data name="Manage" xml:space="preserve">
+    <value>Yönet</value>
+  </data>
+  <data name="Layout" xml:space="preserve">
+    <value>Düzen</value>
+  </data>
+  <data name="Row-by-row" xml:space="preserve">
+    <value>Satır satır</value>
+  </data>
+  <data name="Focused editor" xml:space="preserve">
+    <value>Ayrıntılı düzenleyici</value>
+  </data>
+  <data name="Edit rule" xml:space="preserve">
+    <value>Kuralı düzenle</value>
+  </data>
+  <data name="All nearby players" xml:space="preserve">
+    <value>Yakındaki tüm oyuncular</value>
+  </data>
+  <data name="Distance" xml:space="preserve">
+    <value>Mesafe</value>
+  </data>
 </root>

@@ -709,4 +709,25 @@ COPYCAT: копирует ЛЮБУЮ полученную эмоцию.</value>
   <data name="Pause backdrop for screenshots" xml:space="preserve"><value>Приостановить обновление фона для снимков экрана</value></data>
   <data name="Highlight contrast" xml:space="preserve"><value>Контраст выделения</value></data>
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>Делает элементы управления и состояния выделения более заметными.</value></data>
+  <data name="Manage" xml:space="preserve">
+    <value>Управление</value>
+  </data>
+  <data name="Layout" xml:space="preserve">
+    <value>Вид</value>
+  </data>
+  <data name="Row-by-row" xml:space="preserve">
+    <value>По строкам</value>
+  </data>
+  <data name="Focused editor" xml:space="preserve">
+    <value>Подробный редактор</value>
+  </data>
+  <data name="Edit rule" xml:space="preserve">
+    <value>Изменить правило</value>
+  </data>
+  <data name="All nearby players" xml:space="preserve">
+    <value>Все игроки поблизости</value>
+  </data>
+  <data name="Distance" xml:space="preserve">
+    <value>Расстояние</value>
+  </data>
 </root>

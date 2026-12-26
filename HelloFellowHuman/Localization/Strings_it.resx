@@ -709,4 +709,25 @@ Usa media:, video:, audio: o sound: per aprire un file locale con percorso compl
   <data name="Pause backdrop for screenshots" xml:space="preserve"><value>Metti in pausa lo sfondo per gli screenshot</value></data>
   <data name="Highlight contrast" xml:space="preserve"><value>Contrasto dell'evidenziazione</value></data>
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>Rende più distinguibili i controlli e gli stati di selezione.</value></data>
+  <data name="Manage" xml:space="preserve">
+    <value>Gestisci</value>
+  </data>
+  <data name="Layout" xml:space="preserve">
+    <value>Layout</value>
+  </data>
+  <data name="Row-by-row" xml:space="preserve">
+    <value>Per riga</value>
+  </data>
+  <data name="Focused editor" xml:space="preserve">
+    <value>Editor dettagliato</value>
+  </data>
+  <data name="Edit rule" xml:space="preserve">
+    <value>Modifica regola</value>
+  </data>
+  <data name="All nearby players" xml:space="preserve">
+    <value>Tutti i giocatori vicini</value>
+  </data>
+  <data name="Distance" xml:space="preserve">
+    <value>Distanza</value>
+  </data>
 </root>

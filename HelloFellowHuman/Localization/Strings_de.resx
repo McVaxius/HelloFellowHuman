@@ -709,4 +709,25 @@ Mit media:, video:, audio: oder sound: eine lokale Datei per vollständigem Pfad
   <data name="Pause backdrop for screenshots" xml:space="preserve"><value>Hintergrund für Screenshots anhalten</value></data>
   <data name="Highlight contrast" xml:space="preserve"><value>Kontrast der Hervorhebung</value></data>
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>Hebt Bedienelemente und Auswahlzustände deutlicher hervor.</value></data>
+  <data name="Manage" xml:space="preserve">
+    <value>Verwalten</value>
+  </data>
+  <data name="Layout" xml:space="preserve">
+    <value>Layout</value>
+  </data>
+  <data name="Row-by-row" xml:space="preserve">
+    <value>Zeilenansicht</value>
+  </data>
+  <data name="Focused editor" xml:space="preserve">
+    <value>Detailansicht</value>
+  </data>
+  <data name="Edit rule" xml:space="preserve">
+    <value>Regel bearbeiten</value>
+  </data>
+  <data name="All nearby players" xml:space="preserve">
+    <value>Alle Spieler in der Nähe</value>
+  </data>
+  <data name="Distance" xml:space="preserve">
+    <value>Entfernung</value>
+  </data>
 </root>

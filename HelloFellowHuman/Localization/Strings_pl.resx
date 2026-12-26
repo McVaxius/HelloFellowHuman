@@ -709,4 +709,25 @@ Użyj media:, video:, audio: lub sound:, aby otworzyć plik lokalny względem fo
   <data name="Pause backdrop for screenshots" xml:space="preserve"><value>Wstrzymaj tło na czas zrzutów ekranu</value></data>
   <data name="Highlight contrast" xml:space="preserve"><value>Kontrast wyróżnienia</value></data>
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>Ułatwia rozróżnianie elementów sterujących i stanów zaznaczenia.</value></data>
+  <data name="Manage" xml:space="preserve">
+    <value>Zarządzaj</value>
+  </data>
+  <data name="Layout" xml:space="preserve">
+    <value>Układ</value>
+  </data>
+  <data name="Row-by-row" xml:space="preserve">
+    <value>Wierszami</value>
+  </data>
+  <data name="Focused editor" xml:space="preserve">
+    <value>Edytor szczegółowy</value>
+  </data>
+  <data name="Edit rule" xml:space="preserve">
+    <value>Edytuj regułę</value>
+  </data>
+  <data name="All nearby players" xml:space="preserve">
+    <value>Wszyscy gracze w pobliżu</value>
+  </data>
+  <data name="Distance" xml:space="preserve">
+    <value>Odległość</value>
+  </data>
 </root>

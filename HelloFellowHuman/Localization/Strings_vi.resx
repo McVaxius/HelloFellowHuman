@@ -709,4 +709,25 @@ Dùng media:, video:, audio: hoặc sound: để mở tệp cục bộ từ thư
   <data name="Pause backdrop for screenshots" xml:space="preserve"><value>Tạm dừng nền để chụp ảnh màn hình</value></data>
   <data name="Highlight contrast" xml:space="preserve"><value>Độ tương phản khi làm nổi bật</value></data>
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>Làm cho các thành phần điều khiển và trạng thái chọn dễ phân biệt hơn.</value></data>
+  <data name="Manage" xml:space="preserve">
+    <value>Quản lý</value>
+  </data>
+  <data name="Layout" xml:space="preserve">
+    <value>Bố cục</value>
+  </data>
+  <data name="Row-by-row" xml:space="preserve">
+    <value>Theo từng hàng</value>
+  </data>
+  <data name="Focused editor" xml:space="preserve">
+    <value>Trình sửa chi tiết</value>
+  </data>
+  <data name="Edit rule" xml:space="preserve">
+    <value>Sửa quy tắc</value>
+  </data>
+  <data name="All nearby players" xml:space="preserve">
+    <value>Mọi người chơi ở gần</value>
+  </data>
+  <data name="Distance" xml:space="preserve">
+    <value>Khoảng cách</value>
+  </data>
 </root>

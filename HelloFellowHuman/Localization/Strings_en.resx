@@ -709,4 +709,25 @@ Use media:, video:, audio:, or sound: to launch a local file relative to the plu
   <data name="Pause backdrop for screenshots" xml:space="preserve"><value>Pause backdrop for screenshots</value></data>
   <data name="Highlight contrast" xml:space="preserve"><value>Highlight contrast</value></data>
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>Makes controls and selection states more distinct.</value></data>
+  <data name="Manage" xml:space="preserve">
+    <value>Manage</value>
+  </data>
+  <data name="Layout" xml:space="preserve">
+    <value>Layout</value>
+  </data>
+  <data name="Row-by-row" xml:space="preserve">
+    <value>Row-by-row</value>
+  </data>
+  <data name="Focused editor" xml:space="preserve">
+    <value>Focused editor</value>
+  </data>
+  <data name="Edit rule" xml:space="preserve">
+    <value>Edit rule</value>
+  </data>
+  <data name="All nearby players" xml:space="preserve">
+    <value>All nearby players</value>
+  </data>
+  <data name="Distance" xml:space="preserve">
+    <value>Distance</value>
+  </data>
 </root>

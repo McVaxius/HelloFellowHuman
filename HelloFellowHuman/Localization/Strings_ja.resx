@@ -709,4 +709,25 @@ media:、video:、audio:、sound: で、絶対パスまたはプラグイン設�
   <data name="Pause backdrop for screenshots" xml:space="preserve"><value>スクリーンショット用に背景を一時停止</value></data>
   <data name="Highlight contrast" xml:space="preserve"><value>ハイライトのコントラスト</value></data>
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>コントロールや選択状態をより見分けやすくします。</value></data>
+  <data name="Manage" xml:space="preserve">
+    <value>管理</value>
+  </data>
+  <data name="Layout" xml:space="preserve">
+    <value>表示形式</value>
+  </data>
+  <data name="Row-by-row" xml:space="preserve">
+    <value>行ごと</value>
+  </data>
+  <data name="Focused editor" xml:space="preserve">
+    <value>詳細エディター</value>
+  </data>
+  <data name="Edit rule" xml:space="preserve">
+    <value>ルールを編集</value>
+  </data>
+  <data name="All nearby players" xml:space="preserve">
+    <value>周囲の全プレイヤー</value>
+  </data>
+  <data name="Distance" xml:space="preserve">
+    <value>距離</value>
+  </data>
 </root>

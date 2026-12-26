@@ -709,4 +709,25 @@ Gunakan media:, video:, audio:, atau sound: untuk membuka berkas lokal relatif t
   <data name="Pause backdrop for screenshots" xml:space="preserve"><value>Jeda latar belakang untuk tangkapan layar</value></data>
   <data name="Highlight contrast" xml:space="preserve"><value>Kontras sorotan</value></data>
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>Membuat kontrol dan status pilihan lebih mudah dibedakan.</value></data>
+  <data name="Manage" xml:space="preserve">
+    <value>Kelola</value>
+  </data>
+  <data name="Layout" xml:space="preserve">
+    <value>Tata letak</value>
+  </data>
+  <data name="Row-by-row" xml:space="preserve">
+    <value>Per baris</value>
+  </data>
+  <data name="Focused editor" xml:space="preserve">
+    <value>Editor detail</value>
+  </data>
+  <data name="Edit rule" xml:space="preserve">
+    <value>Edit aturan</value>
+  </data>
+  <data name="All nearby players" xml:space="preserve">
+    <value>Semua pemain di sekitar</value>
+  </data>
+  <data name="Distance" xml:space="preserve">
+    <value>Jarak</value>
+  </data>
 </root>

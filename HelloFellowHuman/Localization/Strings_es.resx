@@ -709,4 +709,25 @@ Usa media:, video:, audio: o sound: para abrir un archivo local con una ruta abs
   <data name="Pause backdrop for screenshots" xml:space="preserve"><value>Pausar el fondo para capturas de pantalla</value></data>
   <data name="Highlight contrast" xml:space="preserve"><value>Contraste de resaltado</value></data>
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>Hace que los controles y los estados de selección se distingan mejor.</value></data>
+  <data name="Manage" xml:space="preserve">
+    <value>Gestionar</value>
+  </data>
+  <data name="Layout" xml:space="preserve">
+    <value>Diseño</value>
+  </data>
+  <data name="Row-by-row" xml:space="preserve">
+    <value>Por filas</value>
+  </data>
+  <data name="Focused editor" xml:space="preserve">
+    <value>Editor detallado</value>
+  </data>
+  <data name="Edit rule" xml:space="preserve">
+    <value>Editar regla</value>
+  </data>
+  <data name="All nearby players" xml:space="preserve">
+    <value>Todos los jugadores cercanos</value>
+  </data>
+  <data name="Distance" xml:space="preserve">
+    <value>Distancia</value>
+  </data>
 </root>

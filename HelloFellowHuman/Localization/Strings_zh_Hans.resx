@@ -709,4 +709,25 @@ COPYCAT：复制任何收到的情感动作。</value>
   <data name="Pause backdrop for screenshots" xml:space="preserve"><value>暂停背景以便截图</value></data>
   <data name="Highlight contrast" xml:space="preserve"><value>高亮对比度</value></data>
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>使控件和选中状态更易于区分。</value></data>
+  <data name="Manage" xml:space="preserve">
+    <value>管理</value>
+  </data>
+  <data name="Layout" xml:space="preserve">
+    <value>布局</value>
+  </data>
+  <data name="Row-by-row" xml:space="preserve">
+    <value>逐行编辑</value>
+  </data>
+  <data name="Focused editor" xml:space="preserve">
+    <value>详细编辑器</value>
+  </data>
+  <data name="Edit rule" xml:space="preserve">
+    <value>编辑规则</value>
+  </data>
+  <data name="All nearby players" xml:space="preserve">
+    <value>附近所有玩家</value>
+  </data>
+  <data name="Distance" xml:space="preserve">
+    <value>距离</value>
+  </data>
 </root>

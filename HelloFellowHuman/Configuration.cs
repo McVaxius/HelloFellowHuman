@@ -24,6 +24,7 @@ public class Configuration : IPluginConfiguration
     public bool UiWindowsLocked { get; set; }
     public bool UiLcarsSoundsMuted { get; set; } = true;
     public bool UiCompact { get; set; } = true;
+    public bool UiFocusedRuleEditor { get; set; }
     public bool UiShowTitlebarStatus { get; set; } = true;
     public bool UiDetailedTitlebarStatus { get; set; } = true;
     public bool UiCompactVisibleOnMainWindow { get; set; }

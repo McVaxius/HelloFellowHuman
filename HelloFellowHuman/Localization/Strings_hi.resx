@@ -725,4 +725,25 @@ COPYCAT: प्राप्त किसी भी इमोट का जवा
   <data name="Pause backdrop for screenshots" xml:space="preserve"><value>स्क्रीनशॉट के लिए पृष्ठभूमि रोकें</value></data>
   <data name="Highlight contrast" xml:space="preserve"><value>हाइलाइट का कंट्रास्ट</value></data>
   <data name="Makes controls and selection states more distinct." xml:space="preserve"><value>नियंत्रणों और चयन की स्थितियों को अधिक स्पष्ट बनाता है।</value></data>
+  <data name="Manage" xml:space="preserve">
+    <value>प्रबंधित करें</value>
+  </data>
+  <data name="Layout" xml:space="preserve">
+    <value>लेआउट</value>
+  </data>
+  <data name="Row-by-row" xml:space="preserve">
+    <value>पंक्ति दर पंक्ति</value>
+  </data>
+  <data name="Focused editor" xml:space="preserve">
+    <value>विस्तृत संपादक</value>
+  </data>
+  <data name="Edit rule" xml:space="preserve">
+    <value>नियम संपादित करें</value>
+  </data>
+  <data name="All nearby players" xml:space="preserve">
+    <value>आस-पास के सभी खिलाड़ी</value>
+  </data>
+  <data name="Distance" xml:space="preserve">
+    <value>दूरी</value>
+  </data>
 </root>

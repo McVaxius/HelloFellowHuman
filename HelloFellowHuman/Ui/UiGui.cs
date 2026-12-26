@@ -216,11 +216,14 @@ internal static class UiGui
         finally { if (clipped) drawing.PopClipRect(); }
         FieldLabel(label, min, width, drawing, parent, previousMax); return changed;
     }
-    internal static bool Selectable(string raw, bool selected, string? display = null)
+    internal static bool Selectable(string raw, bool selected, string? display = null, float rowHeight = 0)
     {
         var translated = display ?? UiText.T(raw.Split("##", 2)[0]);
         using var height = MaterialText.PushLineHeight(translated);
-        var size = new Vector2(Math.Max(ImGui.GetContentRegionAvail().X, MaterialText.Measure(translated).X), MaterialText.RequiresShaping(translated) ? MaterialText.Measure(translated).Y : 0);
+        var size = rowHeight > 0
+            ? new Vector2(ImGui.GetContentRegionAvail().X, Math.Max(rowHeight, MaterialText.Measure(translated).Y))
+            : new Vector2(Math.Max(ImGui.GetContentRegionAvail().X, MaterialText.Measure(translated).X),
+                MaterialText.RequiresShaping(translated) ? MaterialText.Measure(translated).Y : 0);
         var style = ImGui.GetStyle();
         var radius = style.FrameRounding;
         var background = style.Colors[(int)ImGuiCol.Header];

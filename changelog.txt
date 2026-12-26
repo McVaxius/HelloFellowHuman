@@ -1,3 +1,8 @@
+## 2026-12-26 - Rule layouts (2.0.0.26)
+
+- **Added a choice of rule layouts.** Open Presets and use **Layout** beside **Rules** to switch between **Row-by-row** and **Focused editor**. Row-by-row stays the default and edits rules directly in the table. Focused editor shows one rule at a time. Hello Fellow Human remembers your choice.
+- **Updated the Presets toolbar.** Switch presets, create a preset, and import or export from the toolbar. Open **Manage** to reset the built-in preset. Hold Ctrl to delete a custom preset.
+
 ## 2026-12-20 - Emote aliases (2.0.0.25)
 
 - **Fixed emote search.** The emote pickers show alternate slash commands. Searching for `/pet` in the trigger picker finds the same emote as `/stroke`.
